@@ -8,7 +8,7 @@
 
 import { BAKED_TYPES, detectRecipeType, maskSafe } from './detect.js';
 import { RULES } from './knowledge.js';
-import { formatAmount, formatTeaspoons, toFlourCups } from './quantity.js';
+import { formatAmount, formatTeaspoons, parseQuantity, toFlourCups } from './quantity.js';
 
 // Teaspoons of xanthan gum per cup of gluten-free flour.
 const XANTHAN_PER_CUP = { cookie: 0.25, cake: 0.5, pancake: 0.5, muffin: 0.75, pastry: 0.75, bread: 1.5, pizza: 2 };
@@ -55,8 +55,13 @@ export function deriveAdjustments(recipe, analysis, selections) {
   const flourCups = (list) => {
     let total = 0;
     for (const { item, alternative } of list) {
-      const cups = toFlourCups(item.quantity?.qty, item.quantity?.unit);
+      let cups = toFlourCups(item.quantity?.qty, item.quantity?.unit);
       if (cups == null) return null;
+      const plus = item.quantity.rest.match(/^(?:plus|\+)\s+/i);
+      if (plus) {
+        const extra = parseQuantity(item.quantity.rest.slice(plus[0].length));
+        cups += toFlourCups(extra.qty, extra.unit) || 0;
+      }
       total += cups * (alternative.ratio || 1);
     }
     return total;
@@ -212,7 +217,16 @@ function rewriteIngredient(item, alternative) {
       ? `${formatAmount(q.qty * ratio, null)}–${formatAmount(q.qtyMax * ratio, q.unit)}`
       : formatAmount(q.qty * ratio, q.unit);
     // Parenthetical weights would be wrong after rescaling, so drop them.
-    head = `${amount} ${head.slice(q.qtyText.length).replace(/\([^)]*\)/g, '').trimStart()}`;
+    let between = head.slice(q.qtyText.length).replace(/\([^)]*\)/g, '').trimStart();
+    // "1 cup plus 1 tablespoon": the second amount has to be rescaled too.
+    const plus = between.match(/^(plus|\+)\s+/i);
+    if (plus) {
+      const extra = parseQuantity(between.slice(plus[0].length));
+      if (extra.qty != null) {
+        between = `${plus[1]} ${formatAmount(extra.qty * ratio, extra.unit)} ${extra.rest}`.trimEnd() + ' ';
+      }
+    }
+    head = `${amount} ${between}`;
   }
   // Avoid "gluten-free gluten-free ..." and stray doubled words.
   return `${head}${alternative.name}${tail}`.replace(/\s{2,}/g, ' ').trim();

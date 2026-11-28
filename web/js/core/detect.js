@@ -26,6 +26,9 @@ export function detectRecipeType(recipe) {
   if (has(/\bpie\b|\btarts?\b|\bgalette\b|\bpastry\b|\bcobbler\b/) && flour) return 'pastry';
   if (/\byeast\b/.test(ingredients) && flour) return 'bread';
   if (flour && bakes && /\b(?:sugar)\b/.test(ingredients) && /\bbaking (?:soda|powder)\b/.test(ingredients)) return 'cake';
+  // Flour plus a leavener in the oven is a batter, not a thickened sauce, even
+  // without sugar or a helpful title (e.g. cornbread).
+  if (flour && bakes && /\bbaking (?:soda|powder)\b/.test(ingredients)) return 'muffin';
   return 'savory';
 }
 

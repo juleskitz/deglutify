@@ -220,3 +220,35 @@ test('removes photo credits between steps, known or not', () => {
   ]);
   assert.equal(recipe.ingredients.length, 3);
 });
+
+// Shaped like a blog page copied in full: comments follow with no heading.
+const CORNBREAD_PAGE = [
+  'Ingredients', '1 cup cornmeal', '1 cup plus 1 tablespoon all-purpose flour', '2 teaspoons baking powder', 'Prevent your screen from going dark',
+  'Instructions', 'Preheat the oven to 350°F.', 'Whisk the cornmeal, flour, and baking powder.', 'Bake for 20 to 24 minutes.', 'Serve with honey butter.',
+  '60 comments', 'Leave a comment:', 'Pat', '11.21.2026', '5 stars Loved it with gluten free flour.', 'You may like these too...', 'Pita Bread',
+].join('\n');
+
+test('stops the method where reader comments begin', () => {
+  const recipe = extractFromText(CORNBREAD_PAGE);
+  assert.equal(recipe.ingredients.length, 3);
+  assert.equal(recipe.steps.length, 4);
+  assert.equal(recipe.steps.at(-1), 'Serve with honey butter.');
+  for (const marker of ['5 stars Great', '11.21.2026', 'Leave a comment:', 'You may also like']) {
+    const cut = extractFromText(`Ingredients\n1 egg\nDirections\nBoil it.\n${marker}\nJunk.`);
+    assert.deepEqual(cut.steps, ['Boil it.'], marker);
+  }
+});
+
+test('treats an untitled cornbread as a batter, not a sauce', () => {
+  const recipe = extractFromText(CORNBREAD_PAGE);
+  assert.equal(detectRecipeType(recipe), 'muffin');
+  const flour = analyzeIngredients(recipe)[1];
+  assert.equal(flour.alternatives[0].id, 'blend-gum');
+  const result = adapt(recipe);
+  assert.doesNotMatch(stepText(result), /cornstarch|thickened/);
+});
+
+test('rescales both parts of a "plus" amount', () => {
+  const recipe = { title: 'Gravy', ingredients: ['1 cup plus 2 tablespoons all-purpose flour'], steps: ['Stir in the flour and thicken.'] };
+  assert.equal(adapt(recipe, { 0: 'cornstarch' }).ingredients[0].text, '½ cup plus 1 tbsp cornstarch');
+});

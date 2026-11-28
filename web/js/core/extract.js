@@ -74,8 +74,17 @@ export function extractFromHtml(html) {
 const INGREDIENTS_HEADING = /^(?:ingredients?)\s*:?$/i;
 const STEPS_HEADING = /^(?:instructions?|directions?|method|steps|preparation)\s*:?$/i;
 const STOP_HEADING = /^(?:notes?|storage|nutrition(?: facts| information)?|tips?|video|equipment|faqs?|reviews?|comments?|you.ll (?:also )?love|more recipes|i made it)\b.{0,30}$/i;
+// Signs the recipe is over and comments, related links or footers have begun.
+const RECIPE_END = new RegExp([
+  '^\\d[\\d,]* comments?$', '^leave a (?:comment|reply|review)\\b', '^add (?:a comment|to preferred sources)\\b',
+  '^(?:reader interactions|related (?:recipes|posts)|join the (?:conversation|discussion))\\b',
+  '^(?:you may|you might|you.ll) (?:also )?(?:like|love|enjoy)\\b', '^did you (?:make|try) this\\b',
+  '^[0-5](?:\\.\\d+)? stars?\\b', '^\\d{1,2}[./]\\d{1,2}[./](?:\\d{2}|\\d{4})$',
+  '^(?:copyright\\b|©.*\\ball rights reserved)', '^this site is protected by\\b',
+].join('|'), 'i');
+const isBoundary = (line) => STOP_HEADING.test(line) || RECIPE_END.test(line);
 // Page furniture that sits inside the recipe card on many sites.
-const NOISE_LINE = /^(?:\d+(?:\/\d+)?x|original recipe\b.*|.*\byields \d+ servings?|keep screen awake|cook mode.*|us customary|metric|jump to .*|print|save|rate|share|enjoy!?|[A-Z][\w'’]+ \/ [A-Z][\w'’. -]+)$/i;
+const NOISE_LINE = /^(?:\d+(?:\/\d+)?x|original recipe\b.*|.*\byields \d+ servings?|keep screen awake|cook mode.*|prevent your screen from .*|us customary|metric|jump to .*|print|save|rate|share|enjoy!?|[A-Z][\w'’]+ \/ [A-Z][\w'’. -]+)$/i;
 // Photo credits sit between steps. Short, and never end like a sentence.
 const PHOTO_CREDIT = /^(?!.*[.!?]$)(?=.{0,80}$)(?:.*\b(?:food studios?|dotdash|meredith|getty images|shutterstock)\b|(?:photo(?:graphy)?(?: by|:)|credit:|allrecipes ?\/|©)).*$/i;
 const QUANTITY_START = /^(?:\d|[½⅓⅔¼¾⅛⅜⅝⅞]|(?:a|an|one|two|three|pinch|dash|handful|juice|zest) )|\bto taste\b/i;
@@ -89,7 +98,7 @@ function readSection(lines, from) {
   let i = from;
   for (; i < lines.length; i++) {
     const line = lines[i];
-    if (INGREDIENTS_HEADING.test(line) || STEPS_HEADING.test(line) || STOP_HEADING.test(line)) break;
+    if (INGREDIENTS_HEADING.test(line) || STEPS_HEADING.test(line) || isBoundary(line)) break;
     const value = stripMarker(line);
     if (!value || NOISE_LINE.test(value) || PHOTO_CREDIT.test(value) || /^(?:step\s*)?\d+$/i.test(value)) continue;
     items.push(value);
@@ -116,7 +125,7 @@ function findTitle(lines, before) {
   const head = lines.slice(0, before);
   // Short pastes start with the title. Full pages put it just above the rating.
   if (head.length <= 6) return head[0] || '';
-  const rating = head.findIndex((l) => /^[0-5]\.\d$|^\(\d[\d,]*\)$|^\d[\d,]* (?:ratings?|reviews?)$/i.test(l));
+  const rating = head.findIndex((l) => /^[0-5]\.\d$|^\(\d[\d,]*\)$|^\d[\d,]* (?:ratings?|reviews?)$|^[0-5](?:\.\d+)? (?:stars )?from [\d,]+ (?:votes?|reviews?|ratings?)$/i.test(l));
   return rating > 0 ? head[rating - 1] : '';
 }
 
