@@ -1,0 +1,12 @@
+{
+  "name": "deglutify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Make any recipe gluten-friendly, your way.",
+  "scripts": {
+    "dev": "python3 -m http.server 5173 --bind 127.0.0.1 --directory web",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": { "node": ">=20" }
+}

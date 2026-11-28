@@ -1,0 +1,7 @@
+---
+description: Deglutify project rules
+alwaysApply: true
+---
+
+Follow the project guide in @CLAUDE.md. Product intent is in @docs/PRODUCT.md and
+design decisions are in @docs/ARCHITECTURE.md.
