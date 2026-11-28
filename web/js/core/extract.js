@@ -76,6 +76,8 @@ const STEPS_HEADING = /^(?:instructions?|directions?|method|steps|preparation)\s
 const STOP_HEADING = /^(?:notes?|storage|nutrition(?: facts| information)?|tips?|video|equipment|faqs?|reviews?|comments?|you.ll (?:also )?love|more recipes|i made it)\b.{0,30}$/i;
 // Page furniture that sits inside the recipe card on many sites.
 const NOISE_LINE = /^(?:\d+(?:\/\d+)?x|original recipe\b.*|.*\byields \d+ servings?|keep screen awake|cook mode.*|us customary|metric|jump to .*|print|save|rate|share|enjoy!?|[A-Z][\w'’]+ \/ [A-Z][\w'’. -]+)$/i;
+// Photo credits sit between steps. Short, and never end like a sentence.
+const PHOTO_CREDIT = /^(?!.*[.!?]$)(?=.{0,80}$)(?:.*\b(?:food studios?|dotdash|meredith|getty images|shutterstock)\b|(?:photo(?:graphy)?(?: by|:)|credit:|allrecipes ?\/|©)).*$/i;
 const QUANTITY_START = /^(?:\d|[½⅓⅔¼¾⅛⅜⅝⅞]|(?:a|an|one|two|three|pinch|dash|handful|juice|zest) )|\bto taste\b/i;
 
 const stripMarker = (line) =>
@@ -89,7 +91,7 @@ function readSection(lines, from) {
     const line = lines[i];
     if (INGREDIENTS_HEADING.test(line) || STEPS_HEADING.test(line) || STOP_HEADING.test(line)) break;
     const value = stripMarker(line);
-    if (!value || NOISE_LINE.test(value) || /^(?:step\s*)?\d+$/i.test(value)) continue;
+    if (!value || NOISE_LINE.test(value) || PHOTO_CREDIT.test(value) || /^(?:step\s*)?\d+$/i.test(value)) continue;
     items.push(value);
   }
   return { items, end: i };
@@ -118,6 +120,15 @@ function findTitle(lines, before) {
   return rating > 0 ? head[rating - 1] : '';
 }
 
+// Catches credits we don't know by name: a short line without punctuation that
+// keeps reappearing is a caption, not an instruction. (Steps only, because
+// ingredient lists can legitimately repeat a line.)
+function dropCaptions(steps) {
+  const count = new Map();
+  for (const s of steps) count.set(s, (count.get(s) || 0) + 1);
+  return steps.filter((s) => count.get(s) < 2 || s.length > 60 || /[.!?]$/.test(s));
+}
+
 /** Parses pasted text that has "Ingredients" and "Instructions" headings. */
 export function extractFromText(text) {
   const lines = String(text)
@@ -129,7 +140,7 @@ export function extractFromText(text) {
 
   // "For the sauce" style repeats: the method is the first one after the list.
   const stepsAt = lines.findIndex((l, i) => i >= found.end && STEPS_HEADING.test(l));
-  const steps = stepsAt < 0 ? [] : readSection(lines, stepsAt + 1).items;
+  const steps = stepsAt < 0 ? [] : dropCaptions(readSection(lines, stepsAt + 1).items);
 
   const servingsAt = lines.findIndex((l) => /^(?:servings|yield|serves)\s*:/i.test(l));
   const servingsValue = servingsAt < 0 ? '' : lines[servingsAt].replace(/^[^:]*:\s*/, '') || lines[servingsAt + 1] || '';

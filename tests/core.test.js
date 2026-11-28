@@ -204,3 +204,19 @@ test('rejects broken, oversized and unsafe shared data', async () => {
   await assert.rejects(decodeShared(link(JSON.stringify({ v: 1, t: { evil: true } }))));
   assert.equal(webUrl('javascript:alert(1)'), null);
 });
+
+test('removes photo credits between steps, known or not', () => {
+  const recipe = extractFromText([
+    'Lasagna', 'Ingredients', '12 lasagna noodles', '1/4 tsp salt', '1/4 tsp salt',
+    'Directions',
+    'Brown the sausage.', 'Dotdash Meredith Food Studios',
+    'Boil the noodles.', 'DOTDASH MEREDITH FOOD STUDIOS', 'Photo by Jane Doe',
+    'Layer in a dish.', 'Some Other Studio',
+    'Repeat layers.', 'Some Other Studio',
+    'Repeat layers.', 'Serve with a photo of Meredith.',
+  ].join('\n'));
+  assert.deepEqual(recipe.steps, [
+    'Brown the sausage.', 'Boil the noodles.', 'Layer in a dish.', 'Repeat layers.', 'Repeat layers.', 'Serve with a photo of Meredith.',
+  ]);
+  assert.equal(recipe.ingredients.length, 3);
+});
