@@ -10,6 +10,30 @@ export function maskSafe(text) {
   return out;
 }
 
+const blank = (text) => ' '.repeat(text.length);
+
+/** "Shredded cheese (for cheese naan)": what it is *for* is not what it is. */
+const maskPurpose = (text) => text.replace(/\bfor [^,;:()–—]*/gi, blank);
+
+/** Hides bracketed notes, including nested ones, keeping offsets valid. */
+function maskNotes(text) {
+  let depth = 0;
+  return [...text].map((char) => {
+    if (char === '(') depth++;
+    const hidden = depth > 0;
+    if (char === ')') depth = Math.max(0, depth - 1);
+    return hidden ? ' '.repeat(char.length) : char;
+  }).join('');
+}
+
+function findRule(text) {
+  for (const rule of RULES) {
+    const match = text.match(rule.pattern);
+    if (match) return { rule, match };
+  }
+  return null;
+}
+
 export function detectRecipeType(recipe) {
   const title = (recipe.title || '').toLowerCase();
   const ingredients = recipe.ingredients.join(' ').toLowerCase();
@@ -44,24 +68,25 @@ export function analyzeIngredients(recipe) {
   const type = detectRecipeType(recipe);
   return recipe.ingredients.map((line, index) => {
     const base = { index, line, status: 'safe', ruleId: null, why: '', match: null, alternatives: [] };
-    const masked = maskSafe(line);
-    for (const rule of RULES) {
-      const m = masked.match(rule.pattern);
-      if (!m) continue;
-      const parsed = parseQuantity(line);
-      // In non-baked dishes flour is a thickener or coating, so offer different swaps.
-      const asThickener = rule.thickener && !BAKED_TYPES.has(type);
-      return {
-        ...base,
-        status: rule.status,
-        ruleId: rule.id,
-        why: rule.why,
-        match: { start: m.index, end: m.index + m[0].length, text: line.slice(m.index, m.index + m[0].length) },
-        alternatives: asThickener ? rule.thickener : rule.alternatives,
-        isFlour: FLOUR_RULE_IDS.has(rule.id),
-        quantity: parsed,
-      };
-    }
-    return base;
+    const masked = maskPurpose(maskSafe(line));
+    // The ingredient itself decides. A word found only in a bracketed note is
+    // still worth a look, but is never stated as fact.
+    const main = findRule(maskNotes(masked));
+    const found = main || findRule(masked);
+    if (!found) return base;
+    const { rule, match: m } = found;
+    const text = line.slice(m.index, m.index + m[0].length);
+    // In non-baked dishes flour is a thickener or coating, so offer different swaps.
+    const asThickener = rule.thickener && !BAKED_TYPES.has(type);
+    return {
+      ...base,
+      status: main ? rule.status : 'check',
+      ruleId: rule.id,
+      why: main ? rule.why : `A note on this line mentions “${text}”. Check whether it applies.`,
+      match: { start: m.index, end: m.index + m[0].length, text },
+      alternatives: asThickener ? rule.thickener : rule.alternatives,
+      isFlour: Boolean(main) && FLOUR_RULE_IDS.has(rule.id),
+      quantity: parseQuantity(line),
+    };
   });
 }

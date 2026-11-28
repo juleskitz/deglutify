@@ -252,3 +252,19 @@ test('rescales both parts of a "plus" amount', () => {
   const recipe = { title: 'Gravy', ingredients: ['1 cup plus 2 tablespoons all-purpose flour'], steps: ['Stir in the flour and thicken.'] };
   assert.equal(adapt(recipe, { 0: 'cornstarch' }).ingredients[0].text, '½ cup plus 1 tbsp cornstarch');
 });
+
+test('a note about what an ingredient is for does not flag it', () => {
+  assert.deepEqual(flags(
+    'Shredded cheese ((for cheese naan) – Monterey Jack, cheddar, anything that melts (shred yourself) (Note 6))',
+    '2 tbsp melted butter, for brushing the naan',
+    'Fresh coriander for serving with crusty bread',
+  ), ['safe', 'safe', 'safe']);
+  assert.deepEqual(flags('4 naan, for serving', '2 cups flour (for the dough)', 'Plain flour, for dusting'),
+    ['contains', 'contains', 'contains']);
+});
+
+test('gluten mentioned only in a note is flagged to check, not asserted', () => {
+  const [item] = analyzeIngredients({ title: 'x', ingredients: ['1/2 cup liquid (water or beer)'], steps: [] });
+  assert.equal(item.status, 'check');
+  assert.match(item.why, /note on this line mentions .beer/);
+});
