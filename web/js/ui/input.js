@@ -15,7 +15,8 @@ export function inputView(state, { openRecipe, render }) {
       })
     : h('textarea', {
         id: 'recipe-input', rows: '10',
-        placeholder: 'Banana Bread\n\nIngredients\n2 cups all-purpose flour\n…\n\nInstructions\n1. Preheat the oven…',
+        placeholder: 'Paste the entire recipe page here',
+        'aria-describedby': 'paste-tip',
         oninput: (e) => { state.draftText = e.target.value; },
         // Pasting a complete recipe opens it right away, no button needed.
         onpaste: (e) => setTimeout(() => {
@@ -59,9 +60,12 @@ export function inputView(state, { openRecipe, render }) {
     h('div', { class: 'tabs', role: 'group', 'aria-label': 'Input type' }, tab('text', 'Paste text'), tab('link', 'Recipe link')),
     h('form', { class: 'card', onsubmit: onSubmit, novalidate: 'novalidate' },
       h('label', { for: 'recipe-input' }, isLink ? 'Link to a recipe' : 'Recipe text'),
+      !isLink && h('p', { class: 'tip', id: 'paste-tip' },
+        h('strong', {}, 'No need to tidy it up: paste the entire page. '),
+        'Select all, copy, and paste it below. We’ll pick out the recipe and skip the stories and ads.'),
       field,
       isLink && h('p', { class: 'hint' }, 'Only the ingredients and instructions are read. On the web, links may pass through a reader service.'),
-      !isLink && h('p', { class: 'hint' }, 'Copy the whole page if you like. The recipe opens as soon as you paste.'),
+      !isLink && h('p', { class: 'hint' }, 'The recipe opens as soon as you paste.'),
       error,
       submit,
     ),
